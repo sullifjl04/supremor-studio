@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Studio">
+<meta name="theme-color" content="#0d0d14">
+<meta name="robots" content="noindex">
+<title>Supremor Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Éditeur de sous-titres : la vidéo en haut, les phrases dessous, comme Edits.
+   Aucune donnée dans cette page : la vidéo est lue sur l'appareil, la clé reste sur l'appareil. */
+:root{--bg:#0d0d14;--pan:#17171f;--pan2:#20202b;--ink:#f3f3f7;--mute:#9a9aab;--bleu:#2925F4;--bleu2:#6c69ff;--ok:#2fbf71;--err:#ff5d5d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:700;background:var(--pan2)}
+button.prim{background:var(--bleu);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--bleu2);outline-offset:2px}
+input,select{min-height:44px;border-radius:12px;border:1px solid #33333f;background:var(--pan2);padding:0 12px;font-size:16px;width:100%}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #22222c}
+header h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.01em}
+header h1 b{color:var(--bleu2)}
+.card{background:var(--pan);border-radius:18px;padding:20px;margin-bottom:16px}
+.card h2{margin:0 0 8px;font-size:20px}
+.muted{color:var(--mute);font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.hide{display:none!important}
+.msg{padding:12px 14px;border-radius:12px;margin-top:12px;font-size:14px}
+.msg.ok{background:#14301f;color:#9ff0c2}.msg.err{background:#3a1717;color:#ffb3b3}.msg.info{background:#1c1c3a;color:#c9c8ff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Supremor <b>Studio</b></h1>
+  <button id="bReglages" aria-label="Réglages">Réglages</button>
+</header>
+
+<style>
+.drop{border:2px dashed #3a3a4a;border-radius:18px;padding:28px 18px;text-align:center}
+.drop label{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:14px;background:var(--bleu);color:#fff;font-weight:800;cursor:pointer}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
+</style>
+<main class="wrap">
+  <section id="ecranReglages" class="card hide">
+    <h2>Réglages</h2>
+    <p class="muted">La clé GitHub reste sur cet appareil. Elle permet d'enregistrer vos corrections dans le dépôt privé <b>supremor</b> et de lancer la finalisation.</p>
+    <label class="muted" for="iJeton">Clé GitHub (commence par github_pat_)</label>
+    <input id="iJeton" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+    <label class="muted" for="iDepot" style="display:block;margin-top:10px">Dépôt</label>
+    <input id="iDepot" value="sullifjl04/supremor" spellcheck="false">
+    <div class="row" style="margin-top:12px">
+      <button class="prim" id="bSauverJeton">Enregistrer</button>
+      <button id="bTester">Tester la connexion</button>
+      <button id="bOublier">Oublier la clé</button>
+    </div>
+    <div id="msgReglages"></div>
+    <details style="margin-top:14px"><summary class="muted">Créer la clé (une seule fois)</summary>
+      <ol class="etapes">
+        <li>Ouvrez <a href="https://github.com/settings/personal-access-tokens/new" style="color:var(--bleu2)">github.com/settings/personal-access-tokens/new</a>.</li>
+        <li>Nom : <i>Supremor Studio</i>. Expiration : 1 an.</li>
+        <li>Repository access : <b>Only select repositories</b> → <b>supremor</b>.</li>
+        <li>Permissions → Repository : <b>Contents</b> = Read and write, <b>Actions</b> = Read and write.</li>
+        <li><b>Generate token</b>, copiez la clé et collez-la ici.</li>
+      </ol>
+    </details>
+  </section>
+
+  <section id="ecranOuvrir" class="card">
+    <h2>Ouvrir un montage</h2>
+    <p class="muted">Choisissez le fichier <b>preparation-…zip</b> téléchargé depuis GitHub (rubrique Artifacts de l'étape 1️⃣ Préparer). La vidéo est lue sur votre appareil, elle n'est envoyée nulle part.</p>
+    <div class="drop">
+      <label for="iFichier">Choisir le .zip</label>
+      <input id="iFichier" type="file" accept=".zip,application/zip,video/mp4,.json,.txt" multiple>
+      <p class="muted" id="etatChargement" style="margin:12px 0 0">ou les 3 fichiers décompressés : rush_coupe.mp4, montage.json, sous-titres.txt</p>
+    </div>
+    <div id="msgOuvrir"></div>
+  </section>
+</main>
+
+<style>
+.studio{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;max-width:1100px;margin:0 auto;padding:0 16px 120px}
+.lecteur{position:sticky;top:8px;align-self:start}
+.ecran{position:relative;aspect-ratio:9/16;background:#000;border-radius:18px;overflow:hidden;max-height:72vh;margin:0 auto}
+.ecran video{width:100%;height:100%;object-fit:cover;display:block}
+.st{position:absolute;left:6%;right:6%;top:75%;transform:translateY(-50%);text-align:center;font-weight:800;color:#fff;
+  font-size:clamp(22px,6.5cqw,34px);-webkit-text-stroke:5px #000;paint-order:stroke fill;text-shadow:0 2px 6px rgba(0,0,0,.55);pointer-events:none}
+.ecran{container-type:inline-size}
+.ctrl{display:flex;gap:8px;margin-top:10px;align-items:center}
+.ctrl button{flex:none}
+.temps{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;margin-left:auto}
+.phrases h3{font-size:13px;color:var(--bleu2);margin:18px 0 6px;font-weight:700}
+.ph{background:var(--pan);border-radius:14px;padding:10px 12px;margin-bottom:8px;border:2px solid transparent}
+.ph.active{border-color:var(--bleu)}
+.ph.modif{background:#1b1b33}
+.ph.ignore{opacity:.5}
+.mots{display:flex;flex-wrap:wrap;gap:4px 6px;margin-bottom:6px}
+.mots span{padding:2px 6px;border-radius:7px;cursor:pointer;font-weight:700;font-size:15px}
+.mots span.on{background:var(--bleu);color:#fff}
+.ph textarea{width:100%;resize:none;border:1px solid #30303c;border-radius:10px;background:var(--bg);padding:8px 10px;font-size:16px;line-height:1.4;field-sizing:content;min-height:44px}
+.ph .outils{display:flex;gap:6px;margin-top:6px;align-items:center}
+.ph .outils button{min-height:36px;padding:0 10px;font-size:13px}
+.ph .t{font-size:12px;color:var(--mute);margin-left:auto;font-variant-numeric:tabular-nums}
+.barre{position:fixed;left:0;right:0;bottom:0;background:rgba(13,13,20,.96);border-top:1px solid #262632;padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:5}
+.barre .in{max-width:1100px;margin:0 auto;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.barre select{flex:1 1 200px;width:auto}
+.barre .prim{flex:1 1 220px}
+@media(max-width:760px){.studio{grid-template-columns:minmax(0,1fr)}.ecran{max-height:52vh;max-width:calc(52vh*9/16)}.lecteur{top:0;background:var(--bg);z-index:3;padding-top:6px}}
+</style>
+<section id="ecranStudio" class="hide">
+  <div class="wrap" style="padding-bottom:0">
+    <div class="row" style="justify-content:space-between">
+      <div><b id="titreMontage"></b> <span class="muted" id="infoMontage"></span></div>
+      <button id="bFermer">Changer de montage</button>
+    </div>
+    <div id="msgStudio"></div>
+  </div>
+  <div class="studio">
+    <div class="lecteur">
+      <div class="ecran"><video id="video" playsinline preload="auto"></video><div class="st" id="st"></div></div>
+      <div class="ctrl">
+        <button id="bLecture" class="prim" style="min-width:110px">▶ Lire</button>
+        <button id="bRecul" aria-label="Reculer de 2 secondes">−2 s</button>
+        <span class="temps" id="temps">0:00</span>
+      </div>
+    </div>
+    <div class="phrases" id="phrases"></div>
+  </div>
+  <div class="barre"><div class="in">
+    <select id="sCouverture" aria-label="Photo de couverture"><option value="">Pas de couverture</option></select>
+    <button id="bEnregistrer">Enregistrer</button>
+    <button id="bFinaliser" class="prim">Enregistrer et finaliser</button>
+  </div></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stock = {
+  get(k){try{return localStorage.getItem(k)}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
+  del(k){try{localStorage.removeItem(k)}catch(e){}},
+};
+const ENTETE = `# ─────────────────────────────────────────────────────────────────────
+# RELECTURE DES SOUS-TITRES
+# Corrigez les mots mal compris, puis cliquez sur « Commit changes ».
+# • Une ligne = une phrase : ne supprimez aucune ligne et n'en ajoutez pas.
+# • Vous pouvez changer, ajouter ou retirer des mots dans une ligne.
+# • Les lignes qui commencent par # sont ignorées.
+# Ensuite, lancez « 2️⃣ Finaliser un reel » avec le numéro {numero}.
+# ─────────────────────────────────────────────────────────────────────
+`;
+let M = null;          // montage.json
+let lignes = [];       // texte corrigé, une ligne par phrase
+let origine = [];      // texte d'origine (transcription)
+let shaFichier = null; // version du fichier dans le dépôt
+let urlVideo = null;
+
+const msg = (zone, texte, type = 'info') => { $(zone).innerHTML = texte ? `<div class="msg ${type}">${texte}</div>` : ''; };
+const jeton = () => stock.get('supremor_jeton') || '';
+const depot = () => stock.get('supremor_depot') || 'sullifjl04/supremor';
+const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+// ───── GitHub ─────
+async function gh(chemin, options = {}) {
+  const r = await fetch(`https://api.github.com/repos/${depot()}${chemin}`, {
+    ...options,
+    headers: {Accept: 'application/vnd.github+json', Authorization: `Bearer ${jeton()}`,
+      'X-GitHub-Api-Version': '2022-11-28', ...(options.body ? {'Content-Type': 'application/json'} : {})},
+  });
+  if (r.status === 204) return null;
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const raison = r.status === 401 ? 'clé refusée ou expirée' : r.status === 403 ? 'permission manquante sur la clé' :
+      r.status === 404 ? 'introuvable (dépôt, fichier ou permission)' : (d.message || r.status);
+    throw new Error(raison);
+  }
+  return d;
+}
+const b64 = (texte) => { const o = new TextEncoder().encode(texte); let s = ''; o.forEach((c) => s += String.fromCharCode(c)); return btoa(s); };
+const deb64 = (b) => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, '')), (c) => c.charCodeAt(0)));
+
+// ───── Réglages ─────
+$('bReglages').onclick = () => $('ecranReglages').classList.toggle('hide');
+$('iJeton').value = jeton();
+$('iDepot').value = depot();
+$('bSauverJeton').onclick = () => {
+  stock.set('supremor_jeton', $('iJeton').value.trim());
+  stock.set('supremor_depot', $('iDepot').value.trim() || 'sullifjl04/supremor');
+  msg('msgReglages', 'Clé enregistrée sur cet appareil.', 'ok');
+};
+$('bOublier').onclick = () => { stock.del('supremor_jeton'); $('iJeton').value = ''; msg('msgReglages', 'Clé effacée de cet appareil.', 'ok'); };
+$('bTester').onclick = async () => {
+  $('bSauverJeton').onclick();
+  try { const d = await gh(''); msg('msgReglages', `Connexion réussie au dépôt <b>${esc(d.full_name)}</b> (${d.private ? 'privé' : 'public'}).`, 'ok'); }
+  catch (e) { msg('msgReglages', 'Échec : ' + esc(e.message), 'err'); }
+};
+if (!jeton()) $('ecranReglages').classList.remove('hide');
+
+// ───── Ouverture du montage ─────
+$('iFichier').onchange = async (ev) => {
+  const fichiers = [...ev.target.files];
+  if (!fichiers.length) return;
+  msg('msgOuvrir', 'Ouverture…');
+  try {
+    let video = null, json = null, txt = null;
+    for (const f of fichiers) {
+      if (/\.zip$/i.test(f.name)) {
+        const zip = await JSZip.loadAsync(f);
+        const trouver = (re) => Object.values(zip.files).find((x) => !x.dir && re.test(x.name));
+        const v = trouver(/\.mp4$/i), j = trouver(/montage\.json$/i), t = trouver(/sous-titres\.txt$/i);
+        if (v) { msg('msgOuvrir', 'Décompression de la vidéo…'); video = new Blob([await v.async('arraybuffer')], {type: 'video/mp4'}); }
+        if (j) json = await j.async('string');
+        if (t) txt = await t.async('string');
+      } else if (/\.mp4$/i.test(f.name)) video = f;
+      else if (/\.json$/i.test(f.name)) json = await f.text();
+      else if (/\.txt$/i.test(f.name)) txt = await f.text();
+    }
+    if (!json) throw new Error("montage.json est absent. Prenez le fichier preparation-…zip de l'étape 1️⃣ Préparer.");
+    if (!video) throw new Error('La vidéo rush_coupe.mp4 est absente du fichier choisi.');
+    await ouvrir(JSON.parse(json), video, txt);
+  } catch (e) { msg('msgOuvrir', esc(e.message), 'err'); }
+  ev.target.value = '';
+};
+
+const lireLignes = (texte) => texte.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+
+async function ouvrir(montage, video, txt) {
+  M = montage;
+  origine = M.phrases.map((p) => p.map((i) => M.mots[i].mot).join(' '));
+  lignes = origine.slice();
+  let source = 'transcription';
+  const appliquer = (texte, nom) => { const l = lireLignes(texte); if (l.length === origine.length) { lignes = l; source = nom; } };
+  if (txt) appliquer(txt, 'fichier du .zip');
+  shaFichier = null;
+  if (jeton()) {
+    try {
+      const d = await gh(`/contents/montages/${encodeURIComponent(M.id)}/sous-titres.txt`);
+      shaFichier = d.sha; appliquer(deb64(d.content), 'dernière version enregistrée');
+    } catch (e) { msg('msgOuvrir', 'Dépôt non joignable (' + esc(e.message) + ') : vous pourrez corriger, mais pas enregistrer.', 'err'); }
+    chargerCouvertures();
+  }
+  const brouillon = stock.get('supremor_brouillon_' + M.id);
+  if (brouillon) { try { const b = JSON.parse(brouillon); if (b.length === origine.length) { lignes = b; source = 'brouillon non enregistré'; } } catch (e) {} }
+  if (urlVideo) URL.revokeObjectURL(urlVideo);
+  urlVideo = URL.createObjectURL(video);
+  $('video').src = urlVideo;
+  $('titreMontage').textContent = `Montage n° ${M.id}`;
+  $('infoMontage').textContent = `· ${M.accroches.length} accroche${M.accroches.length > 1 ? 's' : ''} · ${fmt(M.duree)} · texte : ${source}`;
+  $('ecranOuvrir').classList.add('hide');
+  $('ecranStudio').classList.remove('hide');
+  msg('msgStudio', '');
+  dessinerPhrases();
+}
+$('bFermer').onclick = () => { $('video').pause(); $('ecranStudio').classList.add('hide'); $('ecranOuvrir').classList.remove('hide'); msg('msgOuvrir', ''); };
+
+// ───── Mots corrigés + minutage (même règle que le monteur) ─────
+function motsPhrase(k) {
+  const anciens = M.phrases[k].map((i) => M.mots[i]);
+  const nouveaux = lignes[k].split(/\s+/).filter(Boolean);
+  if (!nouveaux.length) return [];
+  if (nouveaux.length === anciens.length) return anciens.map((m, j) => ({mot: nouveaux[j], debut: m.debut, fin: m.fin}));
+  const debut = anciens[0].debut, fin = anciens[anciens.length - 1].fin;
+  const poids = nouveaux.map((n) => n.length + 1), total = poids.reduce((a, b) => a + b, 0);
+  let t = debut;
+  return nouveaux.map((n, j) => { const d = (fin - debut) * poids[j] / total; const m = {mot: n, debut: t, fin: t + Math.max(d * 0.92, 0.05)}; t += d; return m; });
+}
+
+const nomRole = (r) => r && r.startsWith('accroche') ? `Accroche ${Number(r.slice(8)) + 1}` : r === 'ignore' ? 'Non utilisé dans les reels' : 'Suite du reel (commune à toutes les versions)';
+
+function dessinerPhrases() {
+  let html = '', precedent = null;
+  M.phrases.forEach((p, k) => {
+    const role = M.roles ? M.roles[k] : 'corps';
+    if (M.roles && role !== precedent) { html += `<h3>${esc(nomRole(role))}</h3>`; precedent = role; }
+    const d = M.mots[p[0]].debut;
+    html += `<div class="ph ${role === 'ignore' ? 'ignore' : ''}" id="ph${k}" data-k="${k}">
+      <div class="mots" id="mots${k}"></div>
+      <textarea id="tx${k}" rows="1" spellcheck="true" aria-label="Phrase ${k + 1}"></textarea>
+      <div class="outils"><button data-lire="${k}">▶ Écouter</button><button data-orig="${k}" class="hide" id="or${k}">↺ Original</button><span class="t">${fmt(d)}</span></div>
+    </div>`;
+  });
+  $('phrases').innerHTML = html;
+  M.phrases.forEach((_, k) => { $('tx' + k).value = lignes[k]; majPhrase(k); });
+}
+
+function majPhrase(k) {
+  const mots = motsPhrase(k);
+  $('mots' + k).innerHTML = mots.map((m, j) => `<span data-t="${m.debut}" id="m${k}_${j}">${esc(m.mot)}</span>`).join('');
+  const modif = lignes[k] !== origine[k];
+  $('ph' + k).classList.toggle('modif', modif);
+  $('or' + k).classList.toggle('hide', !modif);
+}
+
+$('phrases').addEventListener('input', (e) => {
+  if (!e.target.id.startsWith('tx')) return;
+  const k = Number(e.target.id.slice(2));
+  lignes[k] = e.target.value.replace(/\s*\n\s*/g, ' ').trim();
+  if (e.target.value.includes('\n')) e.target.value = lignes[k];
+  majPhrase(k);
+  stock.set('supremor_brouillon_' + M.id, JSON.stringify(lignes));
+});
+$('phrases').addEventListener('click', (e) => {
+  const v = $('video');
+  if (e.target.dataset.t !== undefined) { v.currentTime = Number(e.target.dataset.t); actualiser(); return; }
+  if (e.target.dataset.lire !== undefined) { const k = Number(e.target.dataset.lire); v.currentTime = Math.max(0, M.mots[M.phrases[k][0]].debut - 0.15); v.play(); return; }
+  if (e.target.dataset.orig !== undefined) { const k = Number(e.target.dataset.orig); lignes[k] = origine[k]; $('tx' + k).value = origine[k]; majPhrase(k); stock.set('supremor_brouillon_' + M.id, JSON.stringify(lignes)); }
+});
+
+// ───── Lecture synchronisée ─────
+let phraseActive = -1, motActif = null;
+function actualiser() {
+  if (!M) return;
+  const t = $('video').currentTime;
+  $('temps').textContent = `${fmt(t)} / ${fmt(M.duree)}`;
+  let k = M.phrases.findIndex((p, j) => {
+    const fin = j + 1 < M.phrases.length ? M.mots[M.phrases[j + 1][0]].debut : M.duree + 1;
+    return t >= M.mots[p[0]].debut - 0.05 && t < fin;
+  });
+  let texte = '', idMot = null;
+  if (k >= 0) {
+    const mots = motsPhrase(k);
+    const j = mots.findIndex((m, i) => t >= m.debut - 0.02 && t < (mots[i + 1] ? mots[i + 1].debut : m.fin + 0.6));
+    if (j >= 0) { texte = mots[j].mot; idMot = `m${k}_${j}`; }
+  }
+  $('st').textContent = texte;
+  if (idMot !== motActif) { if (motActif && $(motActif)) $(motActif).classList.remove('on'); if (idMot && $(idMot)) $(idMot).classList.add('on'); motActif = idMot; }
+  if (k !== phraseActive) {
+    if (phraseActive >= 0 && $('ph' + phraseActive)) $('ph' + phraseActive).classList.remove('active');
+    if (k >= 0) {
+      const el = $('ph' + k); el.classList.add('active');
+      if (!$('video').paused && document.activeElement?.tagName !== 'TEXTAREA') el.scrollIntoView({block: 'center', behavior: 'smooth'});
+    }
+    phraseActive = k;
+  }
+}
+const boucle = () => { actualiser(); if (!$('video').paused) requestAnimationFrame(boucle); };
+$('video').addEventListener('play', () => { $('bLecture').textContent = '❚❚ Pause'; boucle(); });
+$('video').addEventListener('pause', () => { $('bLecture').textContent = '▶ Lire'; actualiser(); });
+$('video').addEventListener('seeked', actualiser);
+$('video').addEventListener('loadedmetadata', actualiser);
+$('bLecture').onclick = () => { const v = $('video'); v.paused ? v.play() : v.pause(); };
+$('bRecul').onclick = () => { const v = $('video'); v.currentTime = Math.max(0, v.currentTime - 2); };
+$('video').onclick = () => $('bLecture').onclick();
+
+// ───── Couvertures ─────
+async function chargerCouvertures() {
+  try {
+    const liste = await gh('/contents/couvertures');
+    const photos = liste.filter((f) => f.type === 'file' && /\.(jpe?g|png|webp)$/i.test(f.name));
+    const garde = stock.get('supremor_couverture') || '';
+    $('sCouverture').innerHTML = '<option value="">Pas de couverture</option>' +
+      photos.map((f) => `<option value="${esc(f.name)}" ${f.name === garde ? 'selected' : ''}>Couverture : ${esc(f.name)}</option>`).join('');
+    if (!photos.length) $('sCouverture').innerHTML = '<option value="">Aucune photo dans couvertures/</option>';
+  } catch (e) { /* dossier vide ou absent */ }
+}
+$('sCouverture').onchange = () => stock.set('supremor_couverture', $('sCouverture').value);
+
+// ───── Enregistrement ─────
+function texteFichier() {
+  const out = [ENTETE.replace('{numero}', M.id)];
+  let precedent = null;
+  M.phrases.forEach((_, k) => {
+    const role = M.roles ? M.roles[k] : 'corps';
+    if (M.roles && role !== precedent) {
+      out.push(role.startsWith('accroche') ? `# --- Accroche ${Number(role.slice(8)) + 1} ---` :
+        role === 'corps' ? '# --- Suite du reel (commune à toutes les versions) ---' : '# --- Avant la première accroche (non utilisé) ---');
+      precedent = role;
+    }
+    out.push(lignes[k]);
+  });
+  return out.join('\n') + '\n';
+}
+
+async function enregistrer() {
+  if (!jeton()) { $('ecranReglages').classList.remove('hide'); window.scrollTo(0, 0); throw new Error("Ajoutez d'abord votre clé GitHub dans Réglages."); }
+  const vide = lignes.findIndex((l) => !l.trim());
+  if (vide >= 0) { $('tx' + vide).focus(); throw new Error(`La phrase ${vide + 1} est vide : chaque phrase doit garder au moins un mot.`); }
+  const chemin = `/contents/montages/${encodeURIComponent(M.id)}/sous-titres.txt`;
+  if (!shaFichier) shaFichier = (await gh(chemin)).sha;
+  const nb = lignes.filter((l, k) => l !== origine[k]).length;
+  const d = await gh(chemin, {method: 'PUT', body: JSON.stringify({
+    message: `Montage n° ${M.id} : sous-titres relus dans Supremor Studio (${nb} phrase${nb > 1 ? 's' : ''} corrigée${nb > 1 ? 's' : ''})`,
+    content: b64(texteFichier()), sha: shaFichier, branch: 'main'})});
+  shaFichier = d.content.sha;
+  stock.del('supremor_brouillon_' + M.id);
+  return nb;
+}
+
+const occuper = (oui) => { $('bEnregistrer').disabled = oui; $('bFinaliser').disabled = oui; };
+$('bEnregistrer').onclick = async () => {
+  occuper(true); msg('msgStudio', 'Enregistrement…');
+  try { const nb = await enregistrer(); msg('msgStudio', `Enregistré dans le dépôt (${nb} phrase${nb > 1 ? 's' : ''} corrigée${nb > 1 ? 's' : ''}).`, 'ok'); }
+  catch (e) { msg('msgStudio', esc(e.message), 'err'); }
+  occuper(false); window.scrollTo({top: 0, behavior: 'smooth'});
+};
+$('bFinaliser').onclick = async () => {
+  occuper(true); msg('msgStudio', 'Enregistrement puis lancement de la finalisation…');
+  try {
+    await enregistrer();
+    await gh('/actions/workflows/finaliser-un-reel.yml/dispatches', {method: 'POST',
+      body: JSON.stringify({ref: 'main', inputs: {numero: String(M.id), couverture: $('sCouverture').value}})});
+    const lien = `https://github.com/${depot()}/actions/workflows/finaliser-un-reel.yml`;
+    msg('msgStudio', `C'est parti ! Les reels seront prêts dans 5 à 15 minutes. <a href="${esc(lien)}" style="color:inherit;font-weight:800">Suivre la finalisation sur GitHub</a> (rubrique Artifacts une fois terminé).`, 'ok');
+  } catch (e) { msg('msgStudio', esc(e.message), 'err'); }
+  occuper(false); window.scrollTo({top: 0, behavior: 'smooth'});
+};
+}
+</script>
+</body>
+</html>
