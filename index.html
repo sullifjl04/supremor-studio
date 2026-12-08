@@ -76,7 +76,7 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
 
   <section id="ecranOuvrir" class="card">
     <h2>Ouvrir un montage</h2>
-    <p class="muted">Choisissez le fichier <b>preparation-…zip</b> téléchargé depuis GitHub (rubrique Artifacts de l'étape 1️⃣ Préparer). La vidéo est lue sur votre appareil, elle n'est envoyée nulle part.</p>
+    <p class="muted">Choisissez le fichier <b>studio-…zip</b> téléchargé depuis GitHub (rubrique Artifacts de l'étape 1️⃣ Préparer). La vidéo est lue sur votre appareil, elle n'est envoyée nulle part.</p>
     <div class="drop">
       <label for="iFichier">Choisir le .zip</label>
       <input id="iFichier" type="file" accept=".zip,application/zip,video/mp4,.json,.txt" multiple>
@@ -253,7 +253,7 @@ $('iFichier').onchange = async (ev) => {
       else if (/\.json$/i.test(f.name)) json = await f.text();
       else if (/\.txt$/i.test(f.name)) txt = await f.text();
     }
-    if (!json) throw new Error("montage.json est absent. Prenez le fichier preparation-…zip de l'étape 1️⃣ Préparer.");
+    if (!json) throw new Error("montage.json est absent. Prenez le fichier studio-…zip de l'étape 1️⃣ Préparer.");
     if (!video) throw new Error('La vidéo rush_coupe.mp4 est absente du fichier choisi.');
     await ouvrir(JSON.parse(json), video, txt);
   } catch (e) { msg('msgOuvrir', esc(e.message), 'err'); }
