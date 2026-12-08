@@ -102,6 +102,8 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
 .ph.active{border-color:var(--bleu)}
 .ph.modif{background:#1b1b33}
 .ph.ignore{opacity:.5}
+.ph.retiree{opacity:.45}.ph.retiree .mots span{text-decoration:line-through}
+.ph .outils button.ret{background:#3a1f1f;color:#ffb3b3}
 .mots{display:flex;flex-wrap:wrap;gap:4px 6px;margin-bottom:6px}
 .mots span{padding:2px 6px;border-radius:7px;cursor:pointer;font-weight:700;font-size:15px}
 .mots span.on{background:var(--bleu);color:#fff}
@@ -166,6 +168,8 @@ const ENTETE = `# ────────────────────�
 # • Une ligne = une phrase : ne supprimez aucune ligne et n'en ajoutez pas.
 # • Vous pouvez changer, ajouter ou retirer des mots dans une ligne.
 # • Les lignes qui commencent par # sont ignorées.
+# • ✂ en début de ligne = phrase retirée du reel (prise ratée, doublon).
+#   Ajoutez ou enlevez le ✂ pour retirer ou garder une phrase.
 # Ensuite, lancez « 2️⃣ Finaliser un reel » avec le numéro {numero}.
 # ─────────────────────────────────────────────────────────────────────
 `;
@@ -174,9 +178,11 @@ let lignes = [];       // texte corrigé, une ligne par phrase
 let origine = [];      // texte d'origine (transcription)
 let shaFichier = null; // version du fichier dans le dépôt
 let urlVideo = null;
+let exclues = new Set(); // phrases retirées (✂)
 let ecran = {};          // phrase -> début (s) dans l'enregistrement d'écran
 let shaEcran = null;
 const lireTemps = (v) => { const m = String(v).trim().match(/^(?:(\d+):)?(\d+(?:[.,]\d+)?)$/); return m ? (Number(m[1] || 0) * 60 + Number(m[2].replace(',', '.'))) : null; };
+const sauverBrouillon = () => stock.set('supremor_brouillon_' + M.id, JSON.stringify({lignes, exclues: [...exclues]}));
 const sauverBrouillonEcran = () => stock.set('supremor_ecran_' + M.id, JSON.stringify(ecran));
 function majEcran(k) {
   const on = ecran[k] !== undefined;
@@ -262,7 +268,13 @@ async function ouvrir(montage, video, txt) {
   origine = M.phrases.map((p) => p.map((i) => M.mots[i].mot).join(' '));
   lignes = origine.slice();
   let source = 'transcription';
-  const appliquer = (texte, nom) => { const l = lireLignes(texte); if (l.length === origine.length) { lignes = l; source = nom; } };
+  exclues = new Set(M.exclues || []);
+  const appliquer = (texte, nom) => {
+    const l = lireLignes(texte); if (l.length !== origine.length) return;
+    exclues = new Set();
+    lignes = l.map((x, k) => { if (x.startsWith('✂')) { exclues.add(k); x = x.slice(1).trim(); } return x || origine[k]; });
+    source = nom;
+  };
   if (txt) appliquer(txt, 'fichier du .zip');
   shaFichier = null;
   if (jeton()) {
@@ -280,7 +292,10 @@ async function ouvrir(montage, video, txt) {
   try { const be = JSON.parse(stock.get('supremor_ecran_' + M.id) || 'null'); if (be) ecran = be; } catch (e) {}
   $('iLienEcran').value = stock.get('supremor_lien_ecran_' + M.id) || '';
   const brouillon = stock.get('supremor_brouillon_' + M.id);
-  if (brouillon) { try { const b = JSON.parse(brouillon); if (b.length === origine.length) { lignes = b; source = 'brouillon non enregistré'; } } catch (e) {} }
+  if (brouillon) { try {
+    const b = JSON.parse(brouillon); const l = Array.isArray(b) ? b : b.lignes;
+    if (l.length === origine.length) { lignes = l; if (!Array.isArray(b)) exclues = new Set(b.exclues); source = 'brouillon non enregistré'; }
+  } catch (e) {} }
   if (urlVideo) URL.revokeObjectURL(urlVideo);
   urlVideo = URL.createObjectURL(video);
   $('video').src = urlVideo;
@@ -316,7 +331,7 @@ function dessinerPhrases() {
     html += `<div class="ph ${role === 'ignore' ? 'ignore' : ''}" id="ph${k}" data-k="${k}">
       <div class="mots" id="mots${k}"></div>
       <textarea id="tx${k}" rows="1" spellcheck="true" aria-label="Phrase ${k + 1}"></textarea>
-      <div class="outils"><button data-lire="${k}">▶ Écouter</button><button data-ecran="${k}" id="be${k}">🖥 Écran</button><button data-orig="${k}" class="hide" id="or${k}">↺ Original</button><span class="t">${fmt(d)}</span></div>
+      <div class="outils"><button data-lire="${k}">▶ Écouter</button><button data-ecran="${k}" id="be${k}">🖥 Écran</button><button data-ret="${k}" id="br${k}">✂ Retirer</button><button data-orig="${k}" class="hide" id="or${k}">↺ Original</button><span class="t">${fmt(d)}</span></div>
       <div class="ecr hide" id="ecr${k}">Écran à partir de <input id="ec${k}" inputmode="numeric" placeholder="m:ss" aria-label="Début dans l'enregistrement d'écran"> dans l'enregistrement</div>
     </div>`;
   });
@@ -327,6 +342,10 @@ function dessinerPhrases() {
 function majPhrase(k) {
   const mots = motsPhrase(k);
   $('mots' + k).innerHTML = mots.map((m, j) => `<span data-t="${m.debut}" id="m${k}_${j}">${esc(m.mot)}</span>`).join('');
+  const ret = exclues.has(k);
+  $('ph' + k).classList.toggle('retiree', ret);
+  $('br' + k).classList.toggle('ret', ret);
+  $('br' + k).textContent = ret ? '↩ Garder' : '✂ Retirer';
   const modif = lignes[k] !== origine[k];
   $('ph' + k).classList.toggle('modif', modif);
   $('or' + k).classList.toggle('hide', !modif);
@@ -343,22 +362,29 @@ $('phrases').addEventListener('input', (e) => {
   lignes[k] = e.target.value.replace(/\s*\n\s*/g, ' ').trim();
   if (e.target.value.includes('\n')) e.target.value = lignes[k];
   majPhrase(k);
-  stock.set('supremor_brouillon_' + M.id, JSON.stringify(lignes));
+  sauverBrouillon();
 });
 $('phrases').addEventListener('click', (e) => {
   const v = $('video');
   if (e.target.dataset.t !== undefined) { v.currentTime = Number(e.target.dataset.t); actualiser(); return; }
-  if (e.target.dataset.lire !== undefined) { const k = Number(e.target.dataset.lire); v.currentTime = Math.max(0, M.mots[M.phrases[k][0]].debut - 0.15); v.play(); return; }
+  if (e.target.dataset.lire !== undefined) { const k = Number(e.target.dataset.lire); ecouteForcee = k; v.currentTime = Math.max(0, M.mots[M.phrases[k][0]].debut - 0.15); v.play(); return; }
+  if (e.target.dataset.ret !== undefined) {
+    const k = Number(e.target.dataset.ret);
+    exclues.has(k) ? exclues.delete(k) : exclues.add(k);
+    majPhrase(k); sauverBrouillon(); return;
+  }
   if (e.target.dataset.ecran !== undefined) {
     const k = Number(e.target.dataset.ecran);
     if (ecran[k] === undefined) { ecran[k] = 0; majEcran(k); $('ec' + k).focus(); } else { delete ecran[k]; majEcran(k); }
     sauverBrouillonEcran(); actualiser(); return;
   }
-  if (e.target.dataset.orig !== undefined) { const k = Number(e.target.dataset.orig); lignes[k] = origine[k]; $('tx' + k).value = origine[k]; majPhrase(k); stock.set('supremor_brouillon_' + M.id, JSON.stringify(lignes)); }
+  if (e.target.dataset.orig !== undefined) { const k = Number(e.target.dataset.orig); lignes[k] = origine[k]; $('tx' + k).value = origine[k]; majPhrase(k); sauverBrouillon(); }
 });
 
 // ───── Lecture synchronisée ─────
 let phraseActive = -1, motActif = null;
+let ecouteForcee = -1;
+$('bLecture').addEventListener('click', () => { ecouteForcee = -1; });
 function actualiser() {
   if (!M) return;
   const t = $('video').currentTime;
@@ -372,6 +398,11 @@ function actualiser() {
     const mots = motsPhrase(k);
     const j = mots.findIndex((m, i) => t >= m.debut - 0.02 && t < (mots[i + 1] ? mots[i + 1].debut : m.fin + 0.6));
     if (j >= 0) { texte = mots[j].mot; idMot = `m${k}_${j}`; }
+  }
+  if (k >= 0 && exclues.has(k) && !$('video').paused && k !== ecouteForcee) {
+    let s2 = k; while (s2 < M.phrases.length && exclues.has(s2)) s2++;
+    $('video').currentTime = s2 < M.phrases.length ? M.bornes[s2][0] : M.duree;
+    return;
   }
   $('st').textContent = texte;
   const ve = $('vEcran'), actifEcran = k >= 0 && ecran[k] !== undefined && ve.src;
@@ -429,7 +460,7 @@ function texteFichier() {
         role === 'corps' ? '# --- Suite du reel (commune à toutes les versions) ---' : '# --- Avant la première accroche (non utilisé) ---');
       precedent = role;
     }
-    out.push(lignes[k]);
+    out.push(exclues.has(k) ? '✂ ' + lignes[k] : lignes[k]);
   });
   return out.join('\n') + '\n';
 }
@@ -441,6 +472,7 @@ async function enregistrer() {
   const chemin = `/contents/montages/${encodeURIComponent(M.id)}/sous-titres.txt`;
   if (!shaFichier) shaFichier = (await gh(chemin)).sha;
   const nb = lignes.filter((l, k) => l !== origine[k]).length;
+  if (M.roles && !M.phrases.some((_, k) => M.roles[k] === 'corps' && !exclues.has(k))) throw new Error('Toutes les phrases de la suite sont retirées (✂).');
   const d = await gh(chemin, {method: 'PUT', body: JSON.stringify({
     message: `Montage n° ${M.id} : sous-titres relus dans Supremor Studio (${nb} phrase${nb > 1 ? 's' : ''} corrigée${nb > 1 ? 's' : ''})`,
     content: b64(texteFichier()), sha: shaFichier, branch: 'main'})});
