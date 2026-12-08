@@ -108,6 +108,12 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
 .ph textarea{width:100%;resize:none;border:1px solid #30303c;border-radius:10px;background:var(--bg);padding:8px 10px;font-size:16px;line-height:1.4;field-sizing:content;min-height:44px}
 .ph .outils{display:flex;gap:6px;margin-top:6px;align-items:center}
 .ph .outils button{min-height:36px;padding:0 10px;font-size:13px}
+.ph .ecr{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}
+.ph .ecr input{width:90px;min-height:36px;font-size:16px}
+.ph .outils button.on{background:var(--bleu);color:#fff}
+.ph.aecran{box-shadow:inset 4px 0 0 var(--bleu2)}
+#vEcranWrap{position:absolute;inset:0;background:#111119;display:flex;align-items:center;justify-content:center}
+#vEcranWrap video{width:100%;height:auto;margin-top:-16%}
 .ph .t{font-size:12px;color:var(--mute);margin-left:auto;font-variant-numeric:tabular-nums}
 .barre{position:fixed;left:0;right:0;bottom:0;background:rgba(13,13,20,.96);border-top:1px solid #262632;padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:5}
 .barre .in{max-width:1100px;margin:0 auto;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -125,16 +131,19 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
   </div>
   <div class="studio">
     <div class="lecteur">
-      <div class="ecran"><video id="video" playsinline preload="auto"></video><div class="st" id="st"></div></div>
+      <div class="ecran"><video id="video" playsinline preload="auto"></video><div id="vEcranWrap" class="hide"><video id="vEcran" muted playsinline preload="auto"></video></div><div class="st" id="st"></div></div>
       <div class="ctrl">
         <button id="bLecture" class="prim" style="min-width:110px">▶ Lire</button>
         <button id="bRecul" aria-label="Reculer de 2 secondes">−2 s</button>
         <span class="temps" id="temps">0:00</span>
       </div>
+      <label class="muted" style="display:block;margin-top:10px;font-size:13px">Aperçu de l'enregistrement d'écran (facultatif, reste sur l'appareil)
+        <input id="iEcran" type="file" accept="video/*" style="padding-top:8px"></label>
     </div>
     <div class="phrases" id="phrases"></div>
   </div>
   <div class="barre"><div class="in">
+    <input id="iLienEcran" class="hide" placeholder="Lien OneDrive de l'enregistrement d'écran" spellcheck="false" style="flex:1 1 100%">
     <select id="sCouverture" aria-label="Photo de couverture"><option value="">Pas de couverture</option></select>
     <button id="bEnregistrer">Enregistrer</button>
     <button id="bFinaliser" class="prim">Enregistrer et finaliser</button>
@@ -165,6 +174,18 @@ let lignes = [];       // texte corrigé, une ligne par phrase
 let origine = [];      // texte d'origine (transcription)
 let shaFichier = null; // version du fichier dans le dépôt
 let urlVideo = null;
+let ecran = {};          // phrase -> début (s) dans l'enregistrement d'écran
+let shaEcran = null;
+const lireTemps = (v) => { const m = String(v).trim().match(/^(?:(\d+):)?(\d+(?:[.,]\d+)?)$/); return m ? (Number(m[1] || 0) * 60 + Number(m[2].replace(',', '.'))) : null; };
+const sauverBrouillonEcran = () => stock.set('supremor_ecran_' + M.id, JSON.stringify(ecran));
+function majEcran(k) {
+  const on = ecran[k] !== undefined;
+  $('be' + k).classList.toggle('on', on);
+  $('ecr' + k).classList.toggle('hide', !on);
+  $('ph' + k).classList.toggle('aecran', on);
+  if (on && document.activeElement !== $('ec' + k)) $('ec' + k).value = fmt(ecran[k]) + (ecran[k] % 1 ? '' : '');
+  $('iLienEcran').classList.toggle('hide', !Object.keys(ecran).length);
+}
 
 const msg = (zone, texte, type = 'info') => { $(zone).innerHTML = texte ? `<div class="msg ${type}">${texte}</div>` : ''; };
 const jeton = () => stock.get('supremor_jeton') || '';
@@ -237,6 +258,7 @@ const lireLignes = (texte) => texte.split(/\r?\n/).map((l) => l.trim()).filter((
 
 async function ouvrir(montage, video, txt) {
   M = montage;
+  ecran = {}; shaEcran = null;
   origine = M.phrases.map((p) => p.map((i) => M.mots[i].mot).join(' '));
   lignes = origine.slice();
   let source = 'transcription';
@@ -249,7 +271,14 @@ async function ouvrir(montage, video, txt) {
       shaFichier = d.sha; appliquer(deb64(d.content), 'dernière version enregistrée');
     } catch (e) { msg('msgOuvrir', 'Dépôt non joignable (' + esc(e.message) + ') : vous pourrez corriger, mais pas enregistrer.', 'err'); }
     chargerCouvertures();
+    try {
+      const e = await gh(`/contents/montages/${encodeURIComponent(M.id)}/ecran.json`);
+      shaEcran = e.sha;
+      ecran = {}; JSON.parse(deb64(e.content)).forEach((x) => { ecran[x.phrase] = Number(x.debut) || 0; });
+    } catch (e) { /* pas encore de passages écran */ }
   }
+  try { const be = JSON.parse(stock.get('supremor_ecran_' + M.id) || 'null'); if (be) ecran = be; } catch (e) {}
+  $('iLienEcran').value = stock.get('supremor_lien_ecran_' + M.id) || '';
   const brouillon = stock.get('supremor_brouillon_' + M.id);
   if (brouillon) { try { const b = JSON.parse(brouillon); if (b.length === origine.length) { lignes = b; source = 'brouillon non enregistré'; } } catch (e) {} }
   if (urlVideo) URL.revokeObjectURL(urlVideo);
@@ -287,11 +316,12 @@ function dessinerPhrases() {
     html += `<div class="ph ${role === 'ignore' ? 'ignore' : ''}" id="ph${k}" data-k="${k}">
       <div class="mots" id="mots${k}"></div>
       <textarea id="tx${k}" rows="1" spellcheck="true" aria-label="Phrase ${k + 1}"></textarea>
-      <div class="outils"><button data-lire="${k}">▶ Écouter</button><button data-orig="${k}" class="hide" id="or${k}">↺ Original</button><span class="t">${fmt(d)}</span></div>
+      <div class="outils"><button data-lire="${k}">▶ Écouter</button><button data-ecran="${k}" id="be${k}">🖥 Écran</button><button data-orig="${k}" class="hide" id="or${k}">↺ Original</button><span class="t">${fmt(d)}</span></div>
+      <div class="ecr hide" id="ecr${k}">Écran à partir de <input id="ec${k}" inputmode="numeric" placeholder="m:ss" aria-label="Début dans l'enregistrement d'écran"> dans l'enregistrement</div>
     </div>`;
   });
   $('phrases').innerHTML = html;
-  M.phrases.forEach((_, k) => { $('tx' + k).value = lignes[k]; majPhrase(k); });
+  M.phrases.forEach((_, k) => { $('tx' + k).value = lignes[k]; majPhrase(k); majEcran(k); });
 }
 
 function majPhrase(k) {
@@ -303,6 +333,11 @@ function majPhrase(k) {
 }
 
 $('phrases').addEventListener('input', (e) => {
+  if (e.target.id.startsWith('ec')) {
+    const k = Number(e.target.id.slice(2)); const t = lireTemps(e.target.value);
+    if (t !== null) { ecran[k] = t; sauverBrouillonEcran(); }
+    return;
+  }
   if (!e.target.id.startsWith('tx')) return;
   const k = Number(e.target.id.slice(2));
   lignes[k] = e.target.value.replace(/\s*\n\s*/g, ' ').trim();
@@ -314,6 +349,11 @@ $('phrases').addEventListener('click', (e) => {
   const v = $('video');
   if (e.target.dataset.t !== undefined) { v.currentTime = Number(e.target.dataset.t); actualiser(); return; }
   if (e.target.dataset.lire !== undefined) { const k = Number(e.target.dataset.lire); v.currentTime = Math.max(0, M.mots[M.phrases[k][0]].debut - 0.15); v.play(); return; }
+  if (e.target.dataset.ecran !== undefined) {
+    const k = Number(e.target.dataset.ecran);
+    if (ecran[k] === undefined) { ecran[k] = 0; majEcran(k); $('ec' + k).focus(); } else { delete ecran[k]; majEcran(k); }
+    sauverBrouillonEcran(); actualiser(); return;
+  }
   if (e.target.dataset.orig !== undefined) { const k = Number(e.target.dataset.orig); lignes[k] = origine[k]; $('tx' + k).value = origine[k]; majPhrase(k); stock.set('supremor_brouillon_' + M.id, JSON.stringify(lignes)); }
 });
 
@@ -334,6 +374,13 @@ function actualiser() {
     if (j >= 0) { texte = mots[j].mot; idMot = `m${k}_${j}`; }
   }
   $('st').textContent = texte;
+  const ve = $('vEcran'), actifEcran = k >= 0 && ecran[k] !== undefined && ve.src;
+  $('vEcranWrap').classList.toggle('hide', !actifEcran);
+  if (actifEcran) {
+    const cible = ecran[k] + (t - M.bornes[k][0]);
+    if (Math.abs(ve.currentTime - cible) > 0.35) ve.currentTime = Math.max(0, cible);
+    if ($('video').paused) ve.pause(); else if (ve.paused) ve.play().catch(() => {});
+  } else if (!ve.paused) ve.pause();
   if (idMot !== motActif) { if (motActif && $(motActif)) $(motActif).classList.remove('on'); if (idMot && $(idMot)) $(idMot).classList.add('on'); motActif = idMot; }
   if (k !== phraseActive) {
     if (phraseActive >= 0 && $('ph' + phraseActive)) $('ph' + phraseActive).classList.remove('active');
@@ -364,6 +411,11 @@ async function chargerCouvertures() {
     if (!photos.length) $('sCouverture').innerHTML = '<option value="">Aucune photo dans couvertures/</option>';
   } catch (e) { /* dossier vide ou absent */ }
 }
+$('iLienEcran').oninput = () => stock.set('supremor_lien_ecran_' + M.id, $('iLienEcran').value.trim());
+$('iEcran').onchange = (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  $('vEcran').src = URL.createObjectURL(f); actualiser();
+};
 $('sCouverture').onchange = () => stock.set('supremor_couverture', $('sCouverture').value);
 
 // ───── Enregistrement ─────
@@ -394,6 +446,13 @@ async function enregistrer() {
     content: b64(texteFichier()), sha: shaFichier, branch: 'main'})});
   shaFichier = d.content.sha;
   stock.del('supremor_brouillon_' + M.id);
+  const passages = Object.keys(ecran).map(Number).sort((a, b) => a - b).map((k) => ({phrase: k, debut: ecran[k]}));
+  if (passages.length || shaEcran) {
+    const e = await gh(`/contents/montages/${encodeURIComponent(M.id)}/ecran.json`, {method: 'PUT', body: JSON.stringify({
+      message: `Montage n° ${M.id} : passages écran (${passages.length})`,
+      content: b64(JSON.stringify(passages, null, 1) + '\n'), ...(shaEcran ? {sha: shaEcran} : {}), branch: 'main'})});
+    shaEcran = e.content.sha;
+  }
   return nb;
 }
 
@@ -407,9 +466,11 @@ $('bEnregistrer').onclick = async () => {
 $('bFinaliser').onclick = async () => {
   occuper(true); msg('msgStudio', 'Enregistrement puis lancement de la finalisation…');
   try {
+    const lienEcran = $('iLienEcran').value.trim();
+    if (Object.keys(ecran).length && !lienEcran) { $('iLienEcran').focus(); throw new Error("Collez le lien OneDrive de l'enregistrement d'écran (en bas), ou retirez les passages 🖥 Écran."); }
     await enregistrer();
     await gh('/actions/workflows/finaliser-un-reel.yml/dispatches', {method: 'POST',
-      body: JSON.stringify({ref: 'main', inputs: {numero: String(M.id), couverture: $('sCouverture').value}})});
+      body: JSON.stringify({ref: 'main', inputs: {numero: String(M.id), couverture: $('sCouverture').value, lien_ecran: lienEcran}})});
     const lien = `https://github.com/${depot()}/actions/workflows/finaliser-un-reel.yml`;
     msg('msgStudio', `C'est parti ! Les reels seront prêts dans 5 à 15 minutes. <a href="${esc(lien)}" style="color:inherit;font-weight:800">Suivre la finalisation sur GitHub</a> (rubrique Artifacts une fois terminé).`, 'ok');
   } catch (e) { msg('msgStudio', esc(e.message), 'err'); }
