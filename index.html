@@ -389,10 +389,8 @@ function actualiser() {
   if (!M) return;
   const t = $('video').currentTime;
   $('temps').textContent = `${fmt(t)} / ${fmt(M.duree)}`;
-  let k = M.phrases.findIndex((p, j) => {
-    const fin = j + 1 < M.phrases.length ? M.mots[M.phrases[j + 1][0]].debut : M.duree + 1;
-    return t >= M.mots[p[0]].debut - 0.05 && t < fin;
-  });
+  // Phrase en cours : mêmes bornes que le monteur (milieu des silences entre phrases).
+  let k = M.bornes.findIndex((b, j) => t >= b[0] && (t < b[1] || j === M.bornes.length - 1));
   let texte = '', idMot = null;
   if (k >= 0) {
     const mots = motsPhrase(k);
@@ -401,7 +399,8 @@ function actualiser() {
   }
   if (k >= 0 && exclues.has(k) && !$('video').paused && k !== ecouteForcee) {
     let s2 = k; while (s2 < M.phrases.length && exclues.has(s2)) s2++;
-    $('video').currentTime = s2 < M.phrases.length ? M.bornes[s2][0] : M.duree;
+    if (s2 < M.phrases.length) $('video').currentTime = M.bornes[s2][0] + 0.02;
+    else { $('video').pause(); $('video').currentTime = M.bornes[k][0]; }
     return;
   }
   $('st').textContent = texte;
@@ -427,7 +426,12 @@ $('video').addEventListener('play', () => { $('bLecture').textContent = '❚❚ 
 $('video').addEventListener('pause', () => { $('bLecture').textContent = '▶ Lire'; actualiser(); });
 $('video').addEventListener('seeked', actualiser);
 $('video').addEventListener('loadedmetadata', actualiser);
-$('bLecture').onclick = () => { const v = $('video'); v.paused ? v.play() : v.pause(); };
+$('bLecture').onclick = () => {
+  const v = $('video');
+  if (!v.paused) { v.pause(); return; }
+  if (v.ended || v.currentTime >= M.duree - 0.1) v.currentTime = 0;
+  v.play();
+};
 $('bRecul').onclick = () => { const v = $('video'); v.currentTime = Math.max(0, v.currentTime - 2); };
 $('video').onclick = () => $('bLecture').onclick();
 
