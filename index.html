@@ -106,7 +106,9 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
 .ph .outils button.ret{background:#3a1f1f;color:#ffb3b3}
 .mots{display:flex;flex-wrap:wrap;gap:4px 6px;margin-bottom:6px}
 .mots span{padding:2px 6px;border-radius:7px;cursor:pointer;font-weight:700;font-size:15px}
-.mots span.on{background:var(--bleu);color:#fff}
+.mots span.on{outline:2px solid var(--bleu2)}
+.mots span.fort{background:var(--bleu);color:#fff}
+.st.fort span{background:var(--bleu);-webkit-text-stroke:0;padding:0 .25em;border-radius:8px}
 .ph textarea{width:100%;resize:none;border:1px solid #30303c;border-radius:10px;background:var(--bg);padding:8px 10px;font-size:16px;line-height:1.4;field-sizing:content;min-height:44px}
 .ph .outils{display:flex;gap:6px;margin-top:6px;align-items:center}
 .ph .outils button{min-height:36px;padding:0 10px;font-size:13px}
@@ -341,7 +343,7 @@ function dessinerPhrases() {
 
 function majPhrase(k) {
   const mots = motsPhrase(k);
-  $('mots' + k).innerHTML = mots.map((m, j) => `<span data-t="${m.debut}" id="m${k}_${j}">${esc(m.mot)}</span>`).join('');
+  $('mots' + k).innerHTML = mots.map((m, j) => `<span data-t="${m.debut}" data-k="${k}" data-j="${j}" id="m${k}_${j}" class="${estFort(m.mot) ? 'fort' : ''}" title="Double-toucher : cadre bleu">${esc(m.mot.replace(/\*/g, ''))}</span>`).join('');
   const ret = exclues.has(k);
   $('ph' + k).classList.toggle('retiree', ret);
   $('br' + k).classList.toggle('ret', ret);
@@ -381,6 +383,22 @@ $('phrases').addEventListener('click', (e) => {
   if (e.target.dataset.orig !== undefined) { const k = Number(e.target.dataset.orig); lignes[k] = origine[k]; $('tx' + k).value = origine[k]; majPhrase(k); sauverBrouillon(); }
 });
 
+// ───── Mots en cadre bleu (*mot*), comme le monteur : mot clé, chiffres, mots étoilés ─────
+const normal = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9%]/g, '');
+function estFort(mot) {
+  if (/\*/.test(mot) || /\d|%/.test(mot)) return true;
+  const n = normal(mot);
+  return (M.mot_cle || '').split(/\s+/).map(normal).filter(Boolean).some((c) => n === c || (c.length > 3 && n.startsWith(c)));
+}
+$('phrases').addEventListener('dblclick', (e) => {
+  const sp = e.target.closest('.mots span'); if (!sp) return;
+  const k = Number(sp.dataset.k), j = Number(sp.dataset.j);
+  const mots = lignes[k].split(/\s+/).filter(Boolean);
+  if (j >= mots.length) return;
+  mots[j] = mots[j].includes('*') ? mots[j].replace(/\*/g, '') : `*${mots[j]}*`;
+  lignes[k] = mots.join(' '); $('tx' + k).value = lignes[k]; majPhrase(k); sauverBrouillon();
+});
+
 // ───── Lecture synchronisée ─────
 let phraseActive = -1, motActif = null;
 let ecouteForcee = -1;
@@ -396,6 +414,7 @@ function actualiser() {
     const mots = motsPhrase(k);
     const j = mots.findIndex((m, i) => t >= m.debut - 0.02 && t < (mots[i + 1] ? mots[i + 1].debut : m.fin + 0.6));
     if (j >= 0) { texte = mots[j].mot; idMot = `m${k}_${j}`; }
+    $('st').classList.toggle('fort', j >= 0 && estFort(mots[j].mot));
   }
   if (k >= 0 && exclues.has(k) && !$('video').paused && k !== ecouteForcee) {
     let s2 = k; while (s2 < M.phrases.length && exclues.has(s2)) s2++;
@@ -403,7 +422,7 @@ function actualiser() {
     else { $('video').pause(); $('video').currentTime = M.bornes[k][0]; }
     return;
   }
-  $('st').textContent = texte;
+  $('st').innerHTML = texte ? `<span>${esc(texte.replace(/\*/g, ''))}</span>` : '';
   const ve = $('vEcran'), actifEcran = k >= 0 && ecran[k] !== undefined && ve.src;
   $('vEcranWrap').classList.toggle('hide', !actifEcran);
   if (actifEcran) {
