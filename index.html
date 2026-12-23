@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Studio">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src blob:; connect-src https://api.github.com https://*.githubusercontent.com; form-action 'none'; base-uri 'none'">
 <meta name="theme-color" content="#0d0d14">
 <meta name="robots" content="noindex">
-<title>Supremor Studio</title>
+<title>Accès privé</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 /* Éditeur de sous-titres : la vidéo en haut, les phrases dessous, comme Edits.
-   Aucune donnée dans cette page : la vidéo est lue sur l'appareil, la clé reste sur l'appareil. */
+   Aucune donnée dans cette page : la vidéo est lue sur l'appareil ; la clé y est rangée chiffrée par le code secret. */
 :root{--bg:#0d0d14;--pan:#17171f;--pan2:#20202b;--ink:#f3f3f7;--mute:#9a9aab;--bleu:#2925F4;--bleu2:#6c69ff;--ok:#2fbf71;--err:#ff5d5d}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif}
@@ -35,12 +37,30 @@ header h1 b{color:var(--bleu2)}
 .msg{padding:12px 14px;border-radius:12px;margin-top:12px;font-size:14px}
 .msg.ok{background:#14301f;color:#9ff0c2}.msg.err{background:#3a1717;color:#ffb3b3}.msg.info{background:#1c1c3a;color:#c9c8ff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body.verrou>:not(#porte){display:none!important}
+body:not(.verrou)>#porte{display:none}
+#porte{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
+#porte form{width:100%;max-width:340px;display:grid;gap:12px}
+#porte h1{font-size:22px;margin:0 0 4px;text-align:center}
+#porte .lien{background:none;color:var(--mute);font-weight:500;font-size:14px}
+.cache{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 </style>
 </head>
-<body>
+<body class="verrou">
+<div id="porte"><form id="fPorte" autocomplete="on">
+  <h1 id="pTitre">Accès privé</h1>
+  <p id="pAide" class="muted hide" style="margin:0;text-align:center"></p>
+  <input class="cache" type="text" autocomplete="username" value="studio" tabindex="-1" aria-hidden="true" readonly>
+  <input id="pCle" class="hide" type="password" autocomplete="off" spellcheck="false" placeholder="Clé d'accès" aria-label="Clé d'accès">
+  <input id="pCode" type="password" autocomplete="current-password" placeholder="Code" aria-label="Code">
+  <input id="pCode2" class="hide" type="password" autocomplete="new-password" placeholder="Encore une fois" aria-label="Confirmer le code">
+  <button id="pOk" class="prim">Entrer</button>
+  <div id="pMsg" role="alert"></div>
+  <button id="pAutre" type="button" class="lien">Code oublié ou nouvel appareil</button>
+</form></div>
 <header>
   <h1>Supremor <b>Studio</b></h1>
-  <button id="bReglages" aria-label="Réglages">Réglages</button>
+  <div class="row"><button id="bVerrouiller">Verrouiller</button><button id="bReglages" aria-label="Réglages">Réglages</button></div>
 </header>
 
 <style>
@@ -52,9 +72,9 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
 <main class="wrap">
   <section id="ecranReglages" class="card hide">
     <h2>Réglages</h2>
-    <p class="muted">La clé GitHub reste sur cet appareil. Elle permet d'enregistrer vos corrections dans le dépôt privé <b>supremor</b> et de lancer la finalisation.</p>
+    <p class="muted">La clé GitHub reste sur cet appareil, chiffrée par votre code. Elle permet d'enregistrer vos corrections dans le dépôt privé <b>supremor</b> et de lancer la finalisation.</p>
     <label class="muted" for="iJeton">Clé GitHub (commence par github_pat_)</label>
-    <input id="iJeton" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+    <input id="iJeton" type="password" autocomplete="off" spellcheck="false" placeholder="Déjà enregistrée. Collez-en une ici pour la remplacer.">
     <label class="muted" for="iDepot" style="display:block;margin-top:10px">Dépôt</label>
     <input id="iDepot" value="sullifjl04/supremor" spellcheck="false">
     <div class="row" style="margin-top:12px">
@@ -63,6 +83,14 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
       <button id="bOublier">Oublier la clé</button>
     </div>
     <div id="msgReglages"></div>
+    <details style="margin-top:14px"><summary class="muted">Changer le code secret</summary>
+      <div style="display:grid;gap:10px;margin-top:10px">
+        <input id="cAncien" type="password" autocomplete="current-password" placeholder="Code actuel" aria-label="Code actuel">
+        <input id="cNouveau" type="password" autocomplete="new-password" placeholder="Nouveau code (8 caractères au moins)" aria-label="Nouveau code">
+        <input id="cNouveau2" type="password" autocomplete="new-password" placeholder="Nouveau code, encore une fois" aria-label="Confirmer le nouveau code">
+        <button id="bChangerCode">Changer le code</button>
+      </div>
+    </details>
     <details style="margin-top:14px"><summary class="muted">Créer la clé (une seule fois)</summary>
       <ol class="etapes">
         <li>Ouvrez <a href="https://github.com/settings/personal-access-tokens/new" style="color:var(--bleu2)">github.com/settings/personal-access-tokens/new</a>.</li>
@@ -173,7 +201,7 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
   </div></div>
 </section>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="jszip.min.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -243,7 +271,101 @@ $('bLancer').onclick = async () => {
   setTimeout(() => { $('bLancer').disabled = false; }, 20000);
 };
 
-const jeton = () => stock.get('supremor_jeton') || '';
+// ───── Porte : la clé GitHub est chiffrée par le code secret (PBKDF2 + AES-GCM) ─────
+// La clé en clair ne vit qu'en mémoire : recharger ou verrouiller la page l'efface.
+const TOURS = 600000, CODE_MIN = 8, DELAI = 15 * 60000;
+let cleGitHub = '', coffreOuvert = null;   // coffreOuvert : {cle, sel} pour rechiffrer sans redemander le code
+const jeton = () => cleGitHub;
+const enB64 = (o) => btoa(String.fromCharCode(...new Uint8Array(o)));
+const deB64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+async function deriver(code, sel, tours = TOURS) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', hash: 'SHA-256', salt: sel, iterations: tours}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+}
+async function ranger(secret) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const d = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, coffreOuvert.cle, new TextEncoder().encode(secret));
+  const texte = JSON.stringify({v: 1, tours: TOURS, sel: enB64(coffreOuvert.sel), iv: enB64(iv), d: enB64(d)});
+  stock.set('supremor_coffre', texte);
+  if (stock.get('supremor_coffre') !== texte) throw new Error("Cet appareil refuse d'enregistrer (navigation privée ?).");
+  stock.del('supremor_jeton');             // ancienne clé en clair
+  cleGitHub = secret;
+}
+async function nouveauCode(code, secret) {
+  const sel = crypto.getRandomValues(new Uint8Array(16));
+  coffreOuvert = {cle: await deriver(code, sel), sel};
+  await ranger(secret);
+}
+async function ouvrirCoffre(code) {        // null si le code est faux
+  const c = JSON.parse(stock.get('supremor_coffre'));
+  const sel = deB64(c.sel), cle = await deriver(code, sel, c.tours);
+  try { return {cle, sel, secret: new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: deB64(c.iv)}, cle, deB64(c.d)))}; }
+  catch (e) { return null; }
+}
+const verifierCode = (a, b) => { if (a.length < CODE_MIN) throw new Error(`Le code doit avoir au moins ${CODE_MIN} caractères.`); if (a !== b) throw new Error('Les deux codes sont différents.'); };
+
+let modePorte = 'code';                    // code | creer (clé déjà là) | cle (nouvel appareil, code oublié)
+function afficherPorte(mode) {
+  modePorte = mode;
+  const creer = mode !== 'code';
+  $('pTitre').textContent = mode === 'creer' ? 'Choisissez votre code' : 'Accès privé';
+  $('pAide').textContent = `${CODE_MIN} caractères au moins. Il sera demandé à chaque ouverture.`;
+  $('pAide').classList.toggle('hide', !creer);
+  $('pCle').classList.toggle('hide', mode !== 'cle');
+  $('pCode2').classList.toggle('hide', !creer);
+  $('pCode').autocomplete = creer ? 'new-password' : 'current-password';
+  $('pCode').placeholder = creer ? 'Nouveau code' : 'Code';
+  $('pAutre').textContent = mode === 'cle' ? 'Retour' : 'Code oublié ou nouvel appareil';
+  $('pAutre').classList.toggle('hide', mode === 'creer');
+  $('pCle').value = $('pCode').value = $('pCode2').value = ''; msg('pMsg', '');
+}
+$('pAutre').onclick = () => afficherPorte(modePorte === 'cle' ? 'code' : 'cle');
+$('fPorte').onsubmit = async (ev) => {
+  ev.preventDefault();
+  if ($('pOk').disabled) return;
+  $('pOk').disabled = true; msg('pMsg', '');
+  try {
+    const code = $('pCode').value;
+    if (modePorte === 'code') {
+      const e = JSON.parse(stock.get('supremor_essais') || '{"n":0,"t":0}');
+      const attente = e.n >= 5 ? Math.ceil((e.t + 60000 - Date.now()) / 1000) : 0;
+      if (attente > 0) throw new Error(`Trop d'essais. Réessayez dans ${Math.min(attente, 60)} s.`);
+      const o = stock.get('supremor_coffre') ? await ouvrirCoffre(code) : null;
+      if (!o) { stock.set('supremor_essais', JSON.stringify({n: e.n + 1, t: Date.now()})); throw new Error('Code incorrect.'); }
+      stock.del('supremor_essais'); coffreOuvert = {cle: o.cle, sel: o.sel}; cleGitHub = o.secret;
+    } else {
+      const secret = modePorte === 'creer' ? stock.get('supremor_jeton') : $('pCle').value.trim();
+      if (!/^(github_pat_|ghp_)\w{20,}$/.test(secret) && modePorte === 'cle') throw new Error("Cette clé n'est pas valable.");
+      verifierCode(code, $('pCode2').value);
+      if (modePorte === 'cle') {           // on vérifie la clé avant de remplacer l'ancienne
+        cleGitHub = secret;
+        try { await gh(''); } catch (e) { cleGitHub = ''; throw new Error('Clé refusée.'); }
+      }
+      await nouveauCode(code, secret); stock.del('supremor_essais');
+    }
+    entrer();
+  } catch (e) { cleGitHub = ''; msg('pMsg', esc(e.message), 'err'); $('pCode').value = $('pCode2').value = ''; $('pCode').focus(); }
+  $('pOk').disabled = false;
+};
+let derniereAction = Date.now();
+const verrouiller = () => { cleGitHub = ''; coffreOuvert = null; document.body.classList.add('verrou'); location.reload(); };
+const surveiller = () => {
+  if (!cleGitHub) return;
+  if (Date.now() - derniereAction > DELAI) return verrouiller();
+  if ([...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended) && !document.hidden) derniereAction = Date.now();
+};
+const bouge = () => { surveiller(); derniereAction = Date.now(); };
+function entrer() {
+  $('pCle').value = $('pCode').value = $('pCode2').value = '';
+  derniereAction = Date.now();
+  document.title = 'Supremor Studio';
+  document.body.classList.remove('verrou');
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => addEventListener(t, bouge, {capture: true, passive: true}));
+  document.addEventListener('visibilitychange', surveiller); addEventListener('pageshow', surveiller);
+  setInterval(surveiller, 10000);
+  suivre(); chargerMontages();
+}
+$('bVerrouiller').onclick = verrouiller;
 const depot = () => stock.get('supremor_depot') || 'sullifjl04/supremor';
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
@@ -265,8 +387,6 @@ async function gh(chemin, options = {}) {
 }
 const b64 = (texte) => { const o = new TextEncoder().encode(texte); let s = ''; o.forEach((c) => s += String.fromCharCode(c)); return btoa(s); };
 const deb64 = (b) => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, '')), (c) => c.charCodeAt(0)));
-
-setTimeout(() => { suivre(); chargerMontages(); }, 0);
 
 // ───── Mes montages (aperçus légers rangés dans le dépôt privé) ─────
 async function brut(chemin) {
@@ -353,21 +473,33 @@ $('listePrises').addEventListener('click', async (ev) => {
 
 // ───── Réglages ─────
 $('bReglages').onclick = () => $('ecranReglages').classList.toggle('hide');
-$('iJeton').value = jeton();
 $('iDepot').value = depot();
-$('bSauverJeton').onclick = () => {
-  stock.set('supremor_jeton', $('iJeton').value.trim());
+$('bSauverJeton').onclick = async () => {
+  const nouvelle = $('iJeton').value.trim();
+  if (nouvelle) { try { await ranger(nouvelle); $('iJeton').value = ''; } catch (e) { return msg('msgReglages', esc(e.message), 'err'); } }
   stock.set('supremor_depot', $('iDepot').value.trim() || 'sullifjl04/supremor');
-  msg('msgReglages', 'Clé enregistrée sur cet appareil.', 'ok');
+  msg('msgReglages', 'Réglages enregistrés sur cet appareil.', 'ok');
   chargerMontages();
 };
-$('bOublier').onclick = () => { stock.del('supremor_jeton'); $('iJeton').value = ''; msg('msgReglages', 'Clé effacée de cet appareil.', 'ok'); };
+$('bOublier').onclick = () => { stock.del('supremor_jeton'); stock.del('supremor_coffre'); verrouiller(); };
+$('bChangerCode').onclick = async () => {
+  $('bChangerCode').disabled = true;
+  try {
+    verifierCode($('cNouveau').value, $('cNouveau2').value);
+    const o = await ouvrirCoffre($('cAncien').value);
+    if (!o) throw new Error('Le code actuel est incorrect.');
+    await nouveauCode($('cNouveau').value, o.secret);
+    $('cAncien').value = $('cNouveau').value = $('cNouveau2').value = '';
+    msg('msgReglages', 'Code changé.', 'ok');
+  } catch (e) { msg('msgReglages', esc(e.message), 'err'); }
+  $('bChangerCode').disabled = false;
+};
 $('bTester').onclick = async () => {
-  $('bSauverJeton').onclick();
+  await $('bSauverJeton').onclick();
   try { const d = await gh(''); msg('msgReglages', `Connexion réussie au dépôt <b>${esc(d.full_name)}</b> (${d.private ? 'privé' : 'public'}).`, 'ok'); }
   catch (e) { msg('msgReglages', 'Échec : ' + esc(e.message), 'err'); }
 };
-if (!jeton()) $('ecranReglages').classList.remove('hide');
+afficherPorte(stock.get('supremor_coffre') ? 'code' : stock.get('supremor_jeton') ? 'creer' : 'code');
 
 // ───── Ouverture du montage ─────
 $('iFichier').onchange = async (ev) => {
