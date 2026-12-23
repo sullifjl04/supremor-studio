@@ -146,13 +146,14 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
       <button id="bFermer">Changer de montage</button>
     </div>
     <div id="msgStudio"></div>
-    <button id="bVoir" class="hide" style="margin-top:12px">▶ Voir le reel fini</button>
+    <button id="bVoir" class="hide prim" style="margin-top:12px;width:100%">▶ Voir le reel fini (écran, accroche, logo)</button>
     <details id="blocPrises" class="card hide" style="margin:12px 0 0"><summary><b>Choisir une autre prise</b> <span class="muted" id="nbPrises"></span></summary>
       <div id="listePrises"></div></details>
   </div>
   <div id="fondVideo" class="hide" role="dialog" aria-label="Lecture"><video id="grandeVideo" controls playsinline></video><button id="bFermerVideo">Fermer</button></div>
   <div class="studio">
     <div class="lecteur">
+      <p class="muted" style="margin:0 0 8px;font-size:13px">Vidéo de travail, pour corriger le texte. L'écran, l'accroche et le logo sont dans le reel fini.</p>
       <div class="ecran"><video id="video" playsinline preload="auto"></video><div id="vEcranWrap" class="hide"><video id="vEcran" muted playsinline preload="auto"></video></div><div class="st" id="st"></div></div>
       <div class="ctrl">
         <button id="bLecture" class="prim" style="min-width:110px">▶ Lire</button>
