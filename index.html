@@ -75,20 +75,22 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
   </section>
 
   <section id="ecranLancer" class="card">
-    <h2>Fabriquer mes reels</h2>
-    <p class="muted">Un dossier par reel dans OneDrive, <b>Monteur IA / 00 - À monter</b>, nommé « accroche - mot clé ». Déposez-y tous vos clips, même les ratés, puis appuyez.</p>
-    <button id="bLancer" class="prim">Lancer mes montages</button>
+    <h2>Fabriquer un reel</h2>
+    <p class="muted">Dans OneDrive, <b>Monteur IA / 00 - À monter</b>, créez un dossier nommé « accroche - mot clé ». Déposez-y tous vos clips, même les ratés, puis appuyez.</p>
+    <button id="bLancer" class="prim">Lancer mon montage</button>
     <div id="msgLancer"></div>
     <div id="suivi" class="muted"></div>
   </section>
   <section id="ecranOuvrir" class="card">
-    <h2>Corriger un montage</h2>
-    <p class="muted">Choisissez le fichier <b>studio-…zip</b> rangé dans OneDrive, <b>05 - Exports / Studio</b>. La vidéo est lue sur votre appareil, elle n'est envoyée nulle part.</p>
+    <h2>Mes montages</h2>
+    <div id="listeMontages"><p class="muted">Ajoutez votre clé GitHub dans Réglages pour voir vos montages.</p></div>
+    <details style="margin-top:14px"><summary class="muted">Ouvrir un fichier .zip</summary>
     <div class="drop">
       <label for="iFichier">Choisir le .zip</label>
       <input id="iFichier" type="file" accept=".zip,application/zip,video/mp4,.json,.txt" multiple>
       <p class="muted" id="etatChargement" style="margin:12px 0 0">ou les 3 fichiers décompressés : rush_coupe.mp4, montage.json, sous-titres.txt</p>
     </div>
+    </details>
     <div id="msgOuvrir"></div>
   </section>
 </main>
@@ -125,6 +127,11 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
 .ph.aecran{box-shadow:inset 4px 0 0 var(--bleu2)}
 #vEcranWrap{position:absolute;inset:0;background:#111119;display:flex;align-items:center;justify-content:center}
 #vEcranWrap video{width:100%;height:auto;margin-top:-16%}
+.mt{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid #26263a}
+.mt b{display:block;overflow-wrap:anywhere}.mt button{flex:none}
+.prise{padding:12px 0;border-top:1px solid #26263a}.prise p{margin:4px 0 8px;font-size:14px;color:var(--mute);max-height:6em;overflow:auto}
+#fondVideo{position:fixed;inset:0;z-index:20;background:rgba(5,5,10,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+#fondVideo video{max-width:100%;max-height:80vh;border-radius:14px;background:#000}
 .ph .t{font-size:12px;color:var(--mute);margin-left:auto;font-variant-numeric:tabular-nums}
 .barre{position:fixed;left:0;right:0;bottom:0;background:rgba(13,13,20,.96);border-top:1px solid #262632;padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:5}
 .barre .in{max-width:1100px;margin:0 auto;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -139,7 +146,11 @@ ol.etapes{padding-left:20px;margin:8px 0 0;color:var(--mute);font-size:14px}
       <button id="bFermer">Changer de montage</button>
     </div>
     <div id="msgStudio"></div>
+    <button id="bVoir" class="hide" style="margin-top:12px">▶ Voir le reel fini</button>
+    <details id="blocPrises" class="card hide" style="margin:12px 0 0"><summary><b>Choisir une autre prise</b> <span class="muted" id="nbPrises"></span></summary>
+      <div id="listePrises"></div></details>
   </div>
+  <div id="fondVideo" class="hide" role="dialog" aria-label="Lecture"><video id="grandeVideo" controls playsinline></video><button id="bFermerVideo">Fermer</button></div>
   <div class="studio">
     <div class="lecteur">
       <div class="ecran"><video id="video" playsinline preload="auto"></video><div id="vEcranWrap" class="hide"><video id="vEcran" muted playsinline preload="auto"></video></div><div class="st" id="st"></div></div>
@@ -205,6 +216,7 @@ function majEcran(k) {
 
 const msg = (zone, texte, type = 'info') => { $(zone).innerHTML = texte ? `<div class="msg ${type}">${texte}</div>` : ''; };
 // ───── Montages en attente dans OneDrive ─────
+let attendait = false;
 async function suivre() {
   if (!jeton()) return;
   try {
@@ -213,7 +225,10 @@ async function suivre() {
     const etat = (x) => x.status !== 'completed' ? `⏳ en cours depuis ${Math.max(1, Math.round((Date.now() - new Date(x.run_started_at)) / 60000))} min`
       : x.conclusion === 'success' ? '✅ terminé' : '❌ échec';
     $('suivi').innerHTML = r.map((x) => `<div style="margin-top:6px">${esc(x.display_title.replace(/^\S+\s/, ''))} · <a href="${esc(x.html_url)}" style="color:inherit">${etat(x)}</a></div>`).join('');
-    if (r.some((x) => x.status !== 'completed')) setTimeout(suivre, 60000);
+    const enCours = r.some((x) => x.status !== 'completed');
+    if (!enCours && attendait) chargerMontages();
+    attendait = enCours;
+    if (enCours) setTimeout(suivre, 60000);
   } catch (e) { /* suivi facultatif */ }
 }
 $('bLancer').onclick = async () => {
@@ -221,7 +236,7 @@ $('bLancer').onclick = async () => {
   $('bLancer').disabled = true;
   try {
     await gh('/actions/workflows/surveiller-onedrive.yml/dispatches', {method: 'POST', body: JSON.stringify({ref: 'main'})});
-    msg('msgLancer', 'Supremor regarde votre dossier « 00 - À monter ». Chaque dossier prêt devient un reel, déposé dans « 05 - Exports ».', 'ok');
+    msg('msgLancer', 'Supremor regarde votre dossier « 00 - À monter ». Si un dossier est prêt, son reel se fabrique et vous recevez un mail à la fin.', 'ok');
     setTimeout(suivre, 60000);
   } catch (e) { msg('msgLancer', esc(e.message), 'err'); }
   setTimeout(() => { $('bLancer').disabled = false; }, 20000);
@@ -250,7 +265,90 @@ async function gh(chemin, options = {}) {
 const b64 = (texte) => { const o = new TextEncoder().encode(texte); let s = ''; o.forEach((c) => s += String.fromCharCode(c)); return btoa(s); };
 const deb64 = (b) => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, '')), (c) => c.charCodeAt(0)));
 
-setTimeout(suivre, 0);
+setTimeout(() => { suivre(); chargerMontages(); }, 0);
+
+// ───── Mes montages (aperçus légers rangés dans le dépôt privé) ─────
+async function brut(chemin) {
+  const r = await fetch(`https://api.github.com/repos/${depot()}${chemin}`, {headers: {
+    Accept: 'application/vnd.github.raw+json', Authorization: `Bearer ${jeton()}`, 'X-GitHub-Api-Version': '2022-11-28'}});
+  if (!r.ok) throw new Error(r.status === 404 ? 'aperçu introuvable' : 'téléchargement refusé (' + r.status + ')');
+  return r.blob();
+}
+let apercus = [];   // fichiers disponibles pour le montage ouvert
+async function chargerMontages() {
+  if (!jeton()) return;
+  try {
+    const [liste, dossiers] = await Promise.all([gh('/contents/montages/liste.json'), gh('/contents/?ref=apercus').catch(() => [])]);
+    const dispo = new Set(dossiers.map((d) => d.name));
+    const fiches = JSON.parse(deb64(liste.content)).filter((f) => dispo.has(f.id));
+    $('listeMontages').innerHTML = fiches.length ? fiches.map((f) => `<div class="mt"><div><b>${esc(f.accroche)}</b>
+      <span class="muted">n° ${esc(f.id)} · ${fmt(f.duree)} · ${esc(f.date.split(' ')[0])}${f.fini ? (f.alertes.length ? ' · ⚠️ ' + esc(f.alertes[0]) : ' · ✅ prêt') : ' · à finaliser'}</span></div>
+      <button data-ouvrir="${esc(f.id)}">Ouvrir</button></div>`).join('') : '<p class="muted">Aucun montage pour le moment.</p>';
+  } catch (e) { $('listeMontages').innerHTML = `<p class="muted">Liste indisponible : ${esc(e.message)}.</p>`; }
+}
+$('listeMontages').addEventListener('click', async (ev) => {
+  const id = ev.target.dataset.ouvrir; if (!id) return;
+  ev.target.disabled = true; msg('msgOuvrir', 'Ouverture du montage…');
+  try {
+    const dossier = `/contents/montages/${encodeURIComponent(id)}`;
+    const [fichiers, montage] = await Promise.all([gh(`/contents/${encodeURIComponent(id)}?ref=apercus`), brut(dossier + '/montage.json').then((b) => b.text())]);
+    const noms = fichiers.map((f) => f.name);
+    if (!noms.includes('rush_coupe.mp4')) throw new Error("L'aperçu de ce montage n'est pas encore prêt.");
+    const video = await brut(`/contents/${encodeURIComponent(id)}/rush_coupe.mp4?ref=apercus`);
+    await ouvrir(JSON.parse(montage), new Blob([video], {type: 'video/mp4'}), null, noms);
+    msg('msgOuvrir', '');
+  } catch (e) { msg('msgOuvrir', esc(e.message), 'err'); }
+  ev.target.disabled = false;
+});
+
+// ───── Lecture en grand : reel fini et autres prises ─────
+let urlGrande = null;
+async function voir(nom, bouton) {
+  const texte = bouton.textContent; bouton.disabled = true; bouton.textContent = 'Chargement…';
+  try {
+    const b = await brut(`/contents/${encodeURIComponent(M.id)}/${nom}?ref=apercus`);
+    if (urlGrande) URL.revokeObjectURL(urlGrande);
+    urlGrande = URL.createObjectURL(new Blob([b], {type: 'video/mp4'}));
+    $('video').pause(); $('grandeVideo').src = urlGrande; $('fondVideo').classList.remove('hide'); $('bFermerVideo').focus();
+    $('grandeVideo').play().catch(() => {});
+  } catch (e) { msg('msgStudio', esc(e.message), 'err'); }
+  bouton.disabled = false; bouton.textContent = texte;
+}
+const fermerVideo = () => { $('grandeVideo').pause(); $('fondVideo').classList.add('hide'); };
+$('bFermerVideo').onclick = fermerVideo;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerVideo(); });
+$('bVoir').onclick = () => voir('reel.mp4', $('bVoir'));
+
+async function chargerPrises() {
+  $('blocPrises').classList.add('hide');
+  if (!jeton() || !M.lancement) return;
+  try {
+    const prises = JSON.parse(deb64((await gh(`/contents/montages/${encodeURIComponent(M.id)}/prises.json`)).content));
+    const autres = prises.filter((p) => !p.gardee && p.complete >= 40).reverse();
+    if (!autres.length) return;
+    $('nbPrises').textContent = `(${autres.length})`;
+    $('listePrises').innerHTML = autres.map((p) => `<div class="prise"><b>Prise ${p.numero}</b> <span class="muted">· ${fmt(p.duree)} · texte couvert à ${p.complete} %</span>
+      <p>${esc(p.texte)}</p><div class="row">${apercus.includes(`prise-${p.numero}.mp4`) ? `<button data-voir="${p.numero}">▶ Regarder</button>` : ''}
+      <button class="prim" data-prendre="${p.numero}">Prendre celle-ci</button></div></div>`).join('');
+    $('blocPrises').classList.remove('hide');
+  } catch (e) { /* montage sans liste de prises */ }
+}
+$('listePrises').addEventListener('click', async (ev) => {
+  const b = ev.target;
+  if (b.dataset.voir) return voir(`prise-${b.dataset.voir}.mp4`, b);
+  if (!b.dataset.prendre) return;
+  b.disabled = true;
+  try {
+    const a = M.accroches, l = M.lancement, src = M.sources || {};
+    await gh('/actions/workflows/preparer-un-reel.yml/dispatches', {method: 'POST', body: JSON.stringify({ref: 'main', inputs: {
+      lien_rush: l.lien_rush, accroche_1: a[0], accroche_2: a[1] || '', accroche_3: a[2] || '', mot_cle: l.mot_cle || '',
+      ecran_passages: l.ecran_passages || '', lien_ecran: src.ecran || '', couverture: src.couverture || '',
+      prise: String(b.dataset.prendre), auto_finaliser: true}})});
+    msg('msgStudio', `C'est parti avec la prise ${esc(b.dataset.prendre)}. Un nouveau montage est créé, celui-ci ne bouge pas. Vous recevrez un mail à la fin.`, 'ok');
+    window.scrollTo({top: 0, behavior: 'smooth'}); setTimeout(suivre, 15000);
+  } catch (e) { msg('msgStudio', esc(e.message), 'err'); }
+  setTimeout(() => { b.disabled = false; }, 20000);
+});
 
 // ───── Réglages ─────
 $('bReglages').onclick = () => $('ecranReglages').classList.toggle('hide');
@@ -260,6 +358,7 @@ $('bSauverJeton').onclick = () => {
   stock.set('supremor_jeton', $('iJeton').value.trim());
   stock.set('supremor_depot', $('iDepot').value.trim() || 'sullifjl04/supremor');
   msg('msgReglages', 'Clé enregistrée sur cet appareil.', 'ok');
+  chargerMontages();
 };
 $('bOublier').onclick = () => { stock.del('supremor_jeton'); $('iJeton').value = ''; msg('msgReglages', 'Clé effacée de cet appareil.', 'ok'); };
 $('bTester').onclick = async () => {
@@ -297,8 +396,10 @@ $('iFichier').onchange = async (ev) => {
 
 const lireLignes = (texte) => texte.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 
-async function ouvrir(montage, video, txt) {
-  M = montage;
+async function ouvrir(montage, video, txt, fichiers = []) {
+  M = montage; apercus = fichiers;
+  $('bVoir').classList.toggle('hide', !apercus.includes('reel.mp4'));
+  chargerPrises();
   ecran = {}; ecranMots = []; shaEcran = null;
   origine = M.phrases.map((p) => p.map((i) => M.mots[i].mot).join(' '));
   lignes = origine.slice();
@@ -342,7 +443,7 @@ async function ouvrir(montage, video, txt) {
   msg('msgStudio', '');
   dessinerPhrases();
 }
-$('bFermer').onclick = () => { $('video').pause(); $('ecranStudio').classList.add('hide'); $('ecranOuvrir').classList.remove('hide'); $('ecranLancer').classList.remove('hide'); msg('msgOuvrir', ''); };
+$('bFermer').onclick = () => { $('video').pause(); $('ecranStudio').classList.add('hide'); $('ecranOuvrir').classList.remove('hide'); $('ecranLancer').classList.remove('hide'); msg('msgOuvrir', ''); chargerMontages(); suivre(); };
 
 // ───── Mots corrigés + minutage (même règle que le monteur) ─────
 function motsPhrase(k) {
@@ -420,7 +521,7 @@ $('phrases').addEventListener('click', (e) => {
 // ───── Mots en cadre bleu (*mot*), comme le monteur : mot clé, chiffres, mots étoilés ─────
 const normal = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9%]/g, '');
 function estFort(mot) {
-  if (/\*/.test(mot) || /\d|%/.test(mot)) return true;
+  if (/\*/.test(mot) || /%/.test(mot) || (mot.match(/\d/g) || []).length >= 2) return true;
   const n = normal(mot);
   return (M.mot_cle || '').split(/\s+/).map(normal).filter(Boolean).some((c) => n === c || (c.length > 3 && n.startsWith(c)));
 }
@@ -562,7 +663,7 @@ $('bFinaliser').onclick = async () => {
     await gh('/actions/workflows/finaliser-un-reel.yml/dispatches', {method: 'POST',
       body: JSON.stringify({ref: 'main', inputs: {numero: String(M.id), couverture: $('sCouverture').value, lien_ecran: lienEcran}})});
     const lien = `https://github.com/${depot()}/actions/workflows/finaliser-un-reel.yml`;
-    msg('msgStudio', `C'est parti ! Le reel arrive dans votre OneDrive (05 - Exports) dans une quinzaine de minutes. <a href="${esc(lien)}" style="color:inherit;font-weight:800">Suivre la fabrication</a>.`, 'ok');
+    msg('msgStudio', `C'est parti ! Le reel arrive dans votre OneDrive (05 - Exports), vous recevrez un mail. <a href="${esc(lien)}" style="color:inherit;font-weight:800">Suivre la fabrication</a>.`, 'ok');
   } catch (e) { msg('msgStudio', esc(e.message), 'err'); }
   occuper(false); window.scrollTo({top: 0, behavior: 'smooth'});
 };
